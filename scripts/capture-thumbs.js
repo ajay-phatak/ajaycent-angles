@@ -16,7 +16,7 @@ const OUT = 'src/assets/thumbs';
 
 // slug -> selector of the element to capture
 const THUMBS = {
-	'the-body-and-consciousness': '#neuron-distribution-chart',
+	'the-body-and-consciousness': '#exercise-depression-chart',
 	'reflecting-on-the-2026-midterms': '#midterm-swing-chart',
 	'how-wrong-can-the-polls-be': 'figure.pes .pes-control',
 	'labor-day-2026-midterm-prediction': '#seat-distribution-chart',
@@ -39,7 +39,7 @@ for (const scheme of ['light', 'dark']) {
 	for (const slug of slugs) {
 		await page.goto(`${BASE}/blog/${slug}/`, { waitUntil: 'networkidle' });
 		const el = page.locator(THUMBS[slug]).first();
-		await page.addStyleTag({ content: 'astro-dev-toolbar { display: none !important; }' });
+		await page.addStyleTag({ content: 'astro-dev-toolbar { display: none !important; } figcaption { visibility: hidden; }' });
 		await el.scrollIntoViewIfNeeded();
 		await page.waitForTimeout(1200); // let Chart.js finish its entry animation
 		const file = `${OUT}/${slug}-${scheme}.png`;
