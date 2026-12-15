@@ -1,0 +1,245 @@
+---
+// Where the neurons are: human vs. octopus, 100%-stacked horizontal bars.
+---
+
+<figure class="chart">
+	<div class="chart-legend">
+		<span><i class="swatch bar-brain"></i>Brain</span>
+		<span><i class="swatch bar-body"></i>Outside the brain</span>
+	</div>
+
+	<div class="chart-canvas">
+		<canvas
+			id="neuron-distribution-chart"
+			role="img"
+			aria-label="Two stacked bars showing where an animal's neurons are located. A human has about 87 billion neurons, roughly 98 percent of them in the brain and about 2 percent in the rest of the body. An octopus has about 500 million neurons, only about one third in its central brain and about two thirds in its arms."
+		>
+			A human has about 87 billion neurons, roughly 98% in the brain and 2% in the rest of
+			the body. An octopus has about 500 million neurons, roughly one third in its central
+			brain and two thirds in its arms.
+		</canvas>
+	</div>
+
+	<figcaption>
+		Approximate shares. Human: about 86 billion neurons in the brain (Azevedo et al., 2009)
+		and roughly 1–2 billion elsewhere, mostly in the spinal cord and the gut's enteric
+		nervous system. Octopus: about 500 million neurons, roughly two-thirds of them in the
+		arms (Hochner, 2012).
+	</figcaption>
+</figure>
+
+<style>
+	.chart {
+		margin: 2.5em 0;
+		padding: 0;
+	}
+	.chart-legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5em 1.2em;
+		margin-bottom: 0.9em;
+		font-family: var(--font-serif);
+		font-size: 0.78rem;
+		color: var(--ink-soft);
+	}
+	.chart-legend span {
+		display: flex;
+		align-items: center;
+		gap: 0.45em;
+	}
+	.swatch {
+		display: inline-block;
+		width: 18px;
+		height: 11px;
+		flex-shrink: 0;
+	}
+	.bar-brain { background: var(--accent); }
+	.bar-body { background: #b06135; }
+	/* Repeated under the media query so the swatch still flips when BaseHead's
+	   inline theme script never runs (JS off). */
+	:global([data-theme='dark']) .bar-body { background: #d98f63; }
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .bar-body { background: #d98f63; }
+	}
+
+	.chart-canvas {
+		position: relative;
+		width: 100%;
+		height: 200px;
+	}
+	figcaption {
+		margin-top: 0.9em;
+		font-family: var(--font-serif);
+		font-size: 0.72rem;
+		font-style: italic;
+		line-height: 1.5;
+		color: var(--ink-soft);
+	}
+	@media (max-width: 720px) {
+		.chart-canvas { height: 190px; }
+	}
+</style>
+
+<script>
+	import Chart from 'chart.js/auto';
+	import { palette, onThemeChange } from '../scripts/chart-theme.js';
+
+	// Shares in percent, with the approximate neuron counts for the tooltips.
+	const animals = [
+		{
+			label: ['Human', '(86B neurons)'],
+			name: 'Human',
+			brain: 98,
+			body: 2,
+			brainText: '~86 billion neurons',
+			bodyText: '~1.5 billion neurons',
+			bodyName: 'Rest of body',
+		},
+		{
+			label: ['Octopus', '(500M neurons)'],
+			name: 'Octopus',
+			brain: 34,
+			body: 66,
+			brainText: '~170 million neurons',
+			bodyText: '~330 million neurons',
+			bodyName: 'Arms',
+		},
+	];
+
+	const NARROW = () => window.matchMedia('(max-width: 560px)').matches;
+
+	function render() {
+		const canvas = document.getElementById('neuron-distribution-chart');
+		if (!canvas) return;
+		const c = palette();
+		const narrow = NARROW();
+		Chart.getChart(canvas)?.destroy();
+
+		// Percent labels inside the segments wide enough to hold them.
+		const overlay = {
+			id: 'neuronOverlay',
+			afterDatasetsDraw(ch) {
+				const { ctx } = ch;
+				ctx.save();
+				ctx.font = `600 ${narrow ? 10.5 : 12}px ${c.serif}`;
+				ctx.textBaseline = 'middle';
+				ctx.textAlign = 'center';
+				ctx.fillStyle = c.dark ? '#15181f' : '#ffffff';
+				ch.data.datasets.forEach((ds, di) => {
+					ch.getDatasetMeta(di).data.forEach((bar, i) => {
+						const v = ds.data[i];
+						if (v < 12) return;
+						ctx.fillText(`~${v}%`, (bar.x + bar.base) / 2, bar.y + 0.5);
+					});
+				});
+				ctx.restore();
+			},
+		};
+
+		new Chart(canvas, {
+			type: 'bar',
+			data: {
+				labels: animals.map((a) => a.label),
+				datasets: [
+					{
+						label: 'Brain',
+						data: animals.map((a) => a.brain),
+						backgroundColor: c.teal,
+						borderWidth: 0,
+						barPercentage: 0.7,
+						categoryPercentage: 0.9,
+					},
+					{
+						label: 'Outside the brain',
+						data: animals.map((a) => a.body),
+						backgroundColor: c.warm,
+						borderWidth: 0,
+						barPercentage: 0.7,
+						categoryPercentage: 0.9,
+					},
+				],
+			},
+			options: {
+				indexAxis: 'y',
+				responsive: true,
+				maintainAspectRatio: false,
+				animation: false,
+				layout: { padding: { top: 4, right: 6 } },
+				interaction: { mode: 'nearest', intersect: true },
+				plugins: {
+					legend: { display: false },
+					tooltip: {
+						backgroundColor: c.tooltipBg,
+						titleColor: c.ink,
+						bodyColor: c.inkSoft,
+						borderColor: c.rule,
+						borderWidth: 1,
+						titleFont: { family: c.serif },
+						bodyFont: { family: c.serif },
+						callbacks: {
+							title: (items) => animals[items[0].dataIndex].name,
+							label: (x) => {
+								const a = animals[x.dataIndex];
+								return x.datasetIndex === 0
+									? `Brain: ~${a.brain}% (${a.brainText})`
+									: `${a.bodyName}: ~${a.body}% (${a.bodyText})`;
+							},
+						},
+					},
+				},
+				scales: {
+					x: {
+						stacked: true,
+						min: 0,
+						max: 100,
+						title: {
+							display: true,
+							text: 'Share of the animal’s neurons (%)',
+							color: c.ink,
+							font: { family: c.serif, size: 12 },
+						},
+						ticks: {
+							stepSize: 25,
+							color: c.inkSoft,
+							font: { family: c.serif, size: narrow ? 10 : 11 },
+							callback: (v) => `${v}%`,
+						},
+						grid: { color: c.rule, drawTicks: false },
+						border: { display: false },
+					},
+					y: {
+						stacked: true,
+						ticks: {
+							autoSkip: false,
+							color: c.inkSoft,
+							font: { family: c.serif, size: narrow ? 10.5 : 12 },
+						},
+						grid: { display: false },
+						border: { color: c.rule },
+					},
+				},
+			},
+			plugins: [overlay],
+		});
+	}
+
+	let queued;
+	function scheduleRender() {
+		clearTimeout(queued);
+		queued = setTimeout(() => {
+			try {
+				render();
+			} catch (err) {
+				console.error('[NeuronDistributionChart] render failed', err);
+			}
+		}, 50);
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', scheduleRender);
+	} else {
+		scheduleRender();
+	}
+	onThemeChange(scheduleRender);
+	window.matchMedia('(max-width: 560px)').addEventListener('change', scheduleRender);
+</script>

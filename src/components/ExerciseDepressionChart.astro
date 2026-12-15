@@ -1,0 +1,250 @@
+---
+// Effect of each treatment on depression vs. active control (Noetel et al., BMJ 2024),
+// as horizontal bars with 95% credible-interval whiskers.
+---
+
+<figure class="chart">
+	<div class="chart-legend">
+		<span><i class="swatch bar-exercise"></i>Exercise</span>
+		<span><i class="swatch bar-other"></i>Therapy or medication</span>
+	</div>
+
+	<div class="chart-canvas">
+		<canvas
+			id="exercise-depression-chart"
+			role="img"
+			aria-label="Horizontal bar chart of the effect of eight treatments on depression symptoms compared with active control conditions, in Hedges' g with 95 percent credible intervals. Dance is largest at 0.96 but rests on only five studies. Walking or jogging is 0.63, yoga 0.55, and strength training 0.49, comparable to cognitive behavioral therapy at 0.55 and roughly double the 0.26 for SSRI antidepressants. Mixed aerobic exercise is 0.43 and tai chi or qigong 0.42."
+		>
+			Walking or jogging (0.63), yoga (0.55), and strength training (0.49) produced effects
+			comparable to cognitive behavioral therapy (0.55) and roughly double that of SSRI
+			antidepressants (0.26). Dance had the largest effect (0.96) but rests on only five
+			studies.
+		</canvas>
+	</div>
+
+	<figcaption>
+		Standardized effect (Hedges' g) of each treatment on depression symptoms compared with
+		active control conditions (usual care, placebo pill, stretching, education, or social
+		support), with 95% credible intervals. Higher is better. *Dance rests on only five small
+		studies. Source: Noetel et al., “Effect of exercise for depression,” BMJ 2024;384:e075847,
+		a network meta-analysis of 218 trials with 14,170 participants.
+	</figcaption>
+</figure>
+
+<style>
+	.chart {
+		margin: 2.5em 0;
+		padding: 0;
+	}
+	.chart-legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5em 1.2em;
+		margin-bottom: 0.9em;
+		font-family: var(--font-serif);
+		font-size: 0.78rem;
+		color: var(--ink-soft);
+	}
+	.chart-legend span {
+		display: flex;
+		align-items: center;
+		gap: 0.45em;
+	}
+	.swatch {
+		display: inline-block;
+		width: 18px;
+		height: 11px;
+		flex-shrink: 0;
+	}
+	.bar-exercise { background: var(--accent); }
+	.bar-other { background: #b06135; }
+	/* Repeated under the media query so the swatch still flips when BaseHead's
+	   inline theme script never runs (JS off). */
+	:global([data-theme='dark']) .bar-other { background: #d98f63; }
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .bar-other { background: #d98f63; }
+	}
+
+	.chart-canvas {
+		position: relative;
+		width: 100%;
+		height: 400px;
+	}
+	figcaption {
+		margin-top: 0.9em;
+		font-family: var(--font-serif);
+		font-size: 0.72rem;
+		font-style: italic;
+		line-height: 1.5;
+		color: var(--ink-soft);
+	}
+	@media (max-width: 720px) {
+		.chart-canvas { height: 380px; }
+	}
+</style>
+
+<script>
+	import Chart from 'chart.js/auto';
+	import { palette, onThemeChange } from '../scripts/chart-theme.js';
+
+	// Noetel et al., BMJ 2024: Hedges' g vs. active control (sign flipped so benefit is
+	// positive), 95% credible interval, number of studies. Sorted largest to smallest.
+	const rows = [
+		{ name: 'Dance*', full: 'Dance', g: 0.96, lo: 0.56, hi: 1.36, n: 5, kind: 'exercise', faded: true },
+		{ name: 'Walking or jogging', full: 'Walking or jogging', g: 0.63, lo: 0.46, hi: 0.8, n: 51, kind: 'exercise' },
+		{ name: 'Yoga', full: 'Yoga', g: 0.55, lo: 0.36, hi: 0.73, n: 33, kind: 'exercise' },
+		{ name: 'Cognitive behavioral therapy', full: 'Cognitive behavioral therapy', g: 0.55, lo: 0.37, hi: 0.75, n: 20, kind: 'other' },
+		{ name: 'Strength training', full: 'Strength training', g: 0.49, lo: 0.29, hi: 0.69, n: 22, kind: 'exercise' },
+		{ name: 'Mixed aerobic exercise', full: 'Mixed aerobic exercise', g: 0.43, lo: 0.25, hi: 0.61, n: 51, kind: 'exercise' },
+		{ name: 'Tai chi or qigong', full: 'Tai chi or qigong', g: 0.42, lo: 0.21, hi: 0.65, n: 12, kind: 'exercise' },
+		{ name: 'SSRIs (antidepressants)', full: 'SSRIs (antidepressants)', g: 0.26, lo: 0.01, hi: 0.5, n: 16, kind: 'other' },
+	];
+
+	const NARROW = () => window.matchMedia('(max-width: 560px)').matches;
+
+	// Narrow screens wrap long labels onto two lines.
+	const wrap = (s) => {
+		const words = s.split(' ');
+		if (s.length <= 16) return s;
+		const out = [''];
+		words.forEach((w) => {
+			const last = out[out.length - 1];
+			if (last && (last + ' ' + w).length > 16) out.push(w);
+			else out[out.length - 1] = last ? last + ' ' + w : w;
+		});
+		return out;
+	};
+
+	function render() {
+		const canvas = document.getElementById('exercise-depression-chart');
+		if (!canvas) return;
+		const c = palette();
+		const narrow = NARROW();
+		Chart.getChart(canvas)?.destroy();
+
+		const solid = (r) => (r.kind === 'exercise' ? c.teal : c.warm);
+		const faint = (r) => (r.kind === 'exercise' ? c.teal : c.warm) + '88';
+
+		// 95% credible-interval whiskers, drawn through each bar's center.
+		const whiskers = {
+			id: 'credibleIntervals',
+			afterDatasetsDraw(ch) {
+				const { ctx, scales } = ch;
+				const cap = 4;
+				ctx.save();
+				ctx.strokeStyle = c.ink;
+				ctx.lineWidth = 1.5;
+				ctx.lineCap = 'butt';
+				rows.forEach((r, i) => {
+					const y = scales.y.getPixelForValue(i);
+					const x0 = scales.x.getPixelForValue(r.lo);
+					const x1 = scales.x.getPixelForValue(r.hi);
+					ctx.globalAlpha = r.faded ? 0.6 : 0.85;
+					ctx.beginPath();
+					ctx.moveTo(x0, y);
+					ctx.lineTo(x1, y);
+					ctx.moveTo(x0, y - cap);
+					ctx.lineTo(x0, y + cap);
+					ctx.moveTo(x1, y - cap);
+					ctx.lineTo(x1, y + cap);
+					ctx.stroke();
+				});
+				ctx.restore();
+			},
+		};
+
+		new Chart(canvas, {
+			type: 'bar',
+			data: {
+				labels: rows.map((r) => (narrow ? wrap(r.name) : r.name)),
+				datasets: [
+					{
+						label: "Effect size (Hedges' g)",
+						data: rows.map((r) => r.g),
+						backgroundColor: rows.map((r) => (r.faded ? faint(r) : solid(r))),
+						borderWidth: 0,
+						categoryPercentage: 0.92,
+						barPercentage: 0.7,
+					},
+				],
+			},
+			options: {
+				indexAxis: 'y',
+				responsive: true,
+				maintainAspectRatio: false,
+				animation: false,
+				layout: { padding: { top: 6, right: 8, bottom: 2 } },
+				interaction: { mode: 'nearest', axis: 'y', intersect: false },
+				plugins: {
+					legend: { display: false },
+					tooltip: {
+						backgroundColor: c.tooltipBg,
+						titleColor: c.ink,
+						bodyColor: c.inkSoft,
+						borderColor: c.rule,
+						borderWidth: 1,
+						titleFont: { family: c.serif },
+						bodyFont: { family: c.serif },
+						callbacks: {
+							title: () => '',
+							label: (x) => {
+								const r = rows[x.dataIndex];
+								return `${r.full}: ${r.g.toFixed(2)} (95% CrI ${r.lo.toFixed(2)}–${r.hi.toFixed(2)}), ${r.n} studies`;
+							},
+						},
+					},
+				},
+				scales: {
+					x: {
+						min: 0,
+						max: 1.4,
+						title: {
+							display: true,
+							text: "Effect size vs. control (Hedges' g)",
+							color: c.ink,
+							font: { family: c.serif, size: 12 },
+						},
+						ticks: {
+							stepSize: 0.2,
+							color: c.inkSoft,
+							font: { family: c.serif, size: narrow ? 10 : 11 },
+							callback: (v) => v.toFixed(1),
+						},
+						grid: { color: c.rule, drawTicks: false },
+						border: { display: false },
+					},
+					y: {
+						ticks: {
+							autoSkip: false,
+							color: c.inkSoft,
+							font: { family: c.serif, size: narrow ? 10.5 : 12 },
+						},
+						grid: { display: false },
+						border: { color: c.rule },
+					},
+				},
+			},
+			plugins: [whiskers],
+		});
+	}
+
+	let queued;
+	function scheduleRender() {
+		clearTimeout(queued);
+		queued = setTimeout(() => {
+			try {
+				render();
+			} catch (err) {
+				console.error('[ExerciseDepressionChart] render failed', err);
+			}
+		}, 50);
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', scheduleRender);
+	} else {
+		scheduleRender();
+	}
+	onThemeChange(scheduleRender);
+	window.matchMedia('(max-width: 560px)').addEventListener('change', scheduleRender);
+</script>
