@@ -6,14 +6,22 @@ import Footer from '../components/Footer.astro';
 import FormattedDate from '../components/FormattedDate.astro';
 import Header from '../components/Header.astro';
 
-type Props = CollectionEntry<'blog'>['data'] & { centered?: boolean };
+type Props = CollectionEntry<'blog'>['data'] & { centered?: boolean; noindex?: boolean };
 
-const { title, description, pubDate, updatedDate, heroImage, centered = false } = Astro.props;
+const {
+	title,
+	description,
+	pubDate,
+	updatedDate,
+	heroImage,
+	centered = false,
+	noindex = false,
+} = Astro.props;
 ---
 
 <html lang="en">
 	<head>
-		<BaseHead title={title} description={description} />
+		<BaseHead title={title} description={description} noindex={noindex} />
 		<style>
 			main {
 				width: calc(100% - 2em);

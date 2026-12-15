@@ -5,18 +5,22 @@ import SubscribeBox from '../../components/SubscribeBox.astro';
 
 export async function getStaticPaths() {
 	const posts = await getCollection('blog');
+	// Pre-blog posts (old Facebook posts) sit in the Blog page's Archives and are
+	// kept out of search: they're short, and thin pages count against the whole
+	// site in AdSense review. Same date rule as src/pages/blog/index.astro.
+	const launch = posts.find((p) => p.id === 'welcome-to-ajaycent-angles')!.data.pubDate;
 	return posts.map((post) => ({
 		params: { slug: post.id },
-		props: post,
+		props: { post, archived: post.data.pubDate < launch },
 	}));
 }
-type Props = CollectionEntry<'blog'>;
+type Props = { post: CollectionEntry<'blog'>; archived: boolean };
 
-const post = Astro.props;
+const { post, archived } = Astro.props;
 const { Content } = await render(post);
 ---
 
-<BlogPost {...post.data}>
+<BlogPost {...post.data} noindex={archived}>
 	<Content />
 	<SubscribeBox compact />
 </BlogPost>
