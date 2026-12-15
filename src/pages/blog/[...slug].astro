@@ -7,20 +7,24 @@ export async function getStaticPaths() {
 	const posts = await getCollection('blog');
 	// Pre-blog posts (old Facebook posts) sit in the Blog page's Archives and are
 	// kept out of search: they're short, and thin pages count against the whole
-	// site in AdSense review. Same date rule as src/pages/blog/index.astro.
+	// site in AdSense review. Same date rule as src/pages/blog/index.astro. The
+	// short Welcome post is kept out of search too, though it isn't archived.
 	const launch = posts.find((p) => p.id === 'welcome-to-ajaycent-angles')!.data.pubDate;
 	return posts.map((post) => ({
 		params: { slug: post.id },
-		props: { post, archived: post.data.pubDate < launch },
+		props: {
+			post,
+			noindex: post.data.pubDate < launch || post.id === 'welcome-to-ajaycent-angles',
+		},
 	}));
 }
-type Props = { post: CollectionEntry<'blog'>; archived: boolean };
+type Props = { post: CollectionEntry<'blog'>; noindex: boolean };
 
-const { post, archived } = Astro.props;
+const { post, noindex } = Astro.props;
 const { Content } = await render(post);
 ---
 
-<BlogPost {...post.data} noindex={archived}>
+<BlogPost {...post.data} noindex={noindex}>
 	<Content />
 	<SubscribeBox compact />
 </BlogPost>
